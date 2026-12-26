@@ -64,11 +64,12 @@ Netslice reserves routing protocol `186` and packet priority `0x4e530001`
 Changing routing identifiers on a running installation needs a reviewed migration.
 
 Protected IPv4 multicast (`224.0.0.0/4`) and limited broadcast
-(`255.255.255.255`) are dropped before routing to the TUN. Protected external
-IPv6, including multicast, is already dropped. The routing supervisor also
-disables the `MULTICAST` flag on the configured TUN at every reconciliation,
-including after Xray recreates the device. This keeps mDNS/SSDP discovery traffic
-from creating proxy UDP sessions; use an unsliced application if LAN discovery
+(`255.255.255.255`) are dropped before routing to the TUN. As a backend-independent
+second barrier, IPv4/IPv6 multicast and IPv4 limited broadcast are dropped at
+TUN postrouting regardless of the sender's cgroup. Protected external IPv6
+remains blocked. The routing supervisor also disables the TUN `MULTICAST` flag
+at every reconciliation, but that flag alone does not stop explicitly routed
+multicast. Use an unsliced application on the physical network if LAN discovery
 is required.
 
 ## Status and checks

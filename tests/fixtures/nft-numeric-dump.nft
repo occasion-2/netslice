@@ -18,6 +18,9 @@ table inet netslice_guard {
 	chain kill_post {
 		type filter hook postrouting priority 0; policy accept;
 		oifname "lo" accept
+		oifname "xray_tun" ip daddr 224.0.0.0/4 counter drop
+		oifname "xray_tun" ip daddr 255.255.255.255 counter drop
+		oifname "xray_tun" ip6 daddr ff00::/8 counter drop
 		meta priority 4e53:1 oifname != "xray_tun" counter drop
 		meta mark 0x000015b3 oifname != "xray_tun" counter drop
 	}

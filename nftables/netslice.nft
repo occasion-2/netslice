@@ -19,6 +19,9 @@ table inet netslice_guard {
     chain kill_post {
         type filter hook postrouting priority 0; policy accept;
         oifname "lo" accept
+        oifname "@TUN_DEV@" ip daddr 224.0.0.0/4 counter drop
+        oifname "@TUN_DEV@" ip daddr 255.255.255.255 counter drop
+        oifname "@TUN_DEV@" ip6 daddr ff00::/8 counter drop
         meta priority 0x4e530001 oifname != "@TUN_DEV@" counter drop
         meta mark @FWMARK@ oifname != "@TUN_DEV@" counter drop
     }

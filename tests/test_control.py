@@ -187,6 +187,18 @@ class ControlTests(unittest.TestCase):
                 self.assertTrue(rules[index].endswith('counter drop'))
         self.assertFalse(self.mutations())
 
+    def test_tun_egress_drops_multicast_regardless_of_cgroup(self):
+        rules = [line.strip() for line in self.firewall.splitlines()]
+        postrouting = rules.index('chain kill_post {')
+        for destination in ('ip daddr 224.0.0.0/4', 'ip daddr 255.255.255.255',
+                            'ip6 daddr ff00::/8'):
+            with self.subTest(destination=destination):
+                index = next(i for i, rule in enumerate(rules) if destination in rule and i > postrouting)
+                self.assertTrue(rules[index].startswith('oifname "xray_tun"'))
+                self.assertNotIn('cgroupv2', rules[index])
+                self.assertTrue(rules[index].endswith('counter drop'))
+        self.assertFalse(self.mutations())
+
     def test_nft_dump_canonicalization(self):
         inode = str(control.cgroup_id())
         self.firewall = self.firewall.replace('level 2 ' + inode, 'level 2 "system.slice/system-netslice.slice"')

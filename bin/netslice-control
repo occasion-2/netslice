@@ -24,7 +24,7 @@ TABLE = 'netslice_guard'
 PROTO = 186
 # Fingerprint of canonical template tokens, excluding comments/formatting.
 # Prevent a damaged or weakened installed template from redefining readiness.
-TEMPLATE_SHA256 = '7ea121697e349c738634fc1f0a04324f2093b6f7fa0cd2399a686ae31085d398'
+TEMPLATE_SHA256 = 'e4ae0ebfdc5b3f6677f9b46285dfbee8a207b868ecc06dfa80fcc44a76c265ac'
 DEFAULTS = {
     'NETSLICE_TUN_DEV': 'xray_tun', 'NETSLICE_SLICE': 'system-netslice.slice',
     'NETSLICE_FWMARK': '5555', 'NETSLICE_TABLE': '101',

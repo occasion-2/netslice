@@ -38,8 +38,10 @@ not isolate systemd/cgroups. Cleanup removes only its resources. Two workers kee
 UDP sockets open across rule/route/mark loss, firewall replacement and TUN loss.
 Postrouting observers check simulated TUN versus physical output, including
 IPv6, direct UDP DNS, rejected IPv4 multicast/broadcast and direct ordinary
-traffic. Dummy devices test route selection, not Xray, remote delivery, TCP or
-concurrent reload safety. The fixture has not been executed by the coding agent.
+traffic. An unsliced sender explicitly routed to the TUN also verifies the
+cgroup-independent postrouting barrier. Dummy devices test route selection, not
+Xray, remote delivery, TCP or concurrent reload safety. The fixture has not been
+executed by the coding agent.
 
 ## Integration matrix
 

@@ -12,7 +12,11 @@ availability.
 Normal unicast IPv4 packets are marked at route/output priority -150. Protected
 IPv4 multicast (`224.0.0.0/4`) and limited broadcast (`255.255.255.255`) are
 dropped first rather than delivered through either the TUN or the physical
-interface. At output priority 0, a separate socket/cgroup match sets packet
+interface. At TUN postrouting, IPv4/IPv6 multicast and IPv4 limited broadcast
+are also dropped regardless of the sender's cgroup, preventing delivery to the
+TUN backend even for packets not matched by the slice rules. Disabling the TUN
+`MULTICAST` flag is supplementary; it does not replace packet filtering. At
+output priority 0, a separate socket/cgroup match sets packet
 priority `0x4e530001`. Postrouting drops that tagged traffic if actual egress is
 neither loopback nor the configured TUN. A routing-mark guard adds protection for
 packets retaining that mark. Missing policy rules/routes, device loss, or missing

@@ -173,6 +173,26 @@ def main():
         before = counters()
         namespace('/usr/bin/python3', '-I', '-c', 'import socket; socket.socket(socket.AF_INET6,socket.SOCK_DGRAM).sendto(b"ordinary", ("2001:db8::10",40555))')
         assert counters()['physical6'] > before['physical6']
+
+        ip('-4', 'route', 'add', '224.0.0.0/4', 'dev', 'xray_tun')
+        try:
+            assert 'dev xray_tun' in ip('-4', 'route', 'get', '239.255.255.250').stdout
+            before = counters()
+            namespace('/usr/bin/python3', '-I', '-c', '''import errno,socket
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+try:
+ s.sendto(b'ordinary-ssdp', ('239.255.255.250', 1900))
+except OSError as exc:
+ if exc.errno not in (errno.EACCES, errno.EPERM):
+  raise
+''')
+            after = counters()
+            changed = {k: after[k] - before[k] for k in before}
+            assert all(value == 0 for value in changed.values()), changed
+            print('PASS: unsliced multicast cannot egress through TUN', flush=True)
+        finally:
+            ip('-4', 'route', 'del', '224.0.0.0/4', 'dev', 'xray_tun')
+
         probe('multiple protected IPv4 sockets')
         probe('direct UDP DNS stays on TUN', port=53)
         probe('SSDP multicast blocked', expected=None, port=1900, address='239.255.255.250')
