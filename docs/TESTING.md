@@ -37,9 +37,9 @@ Its own systemd anchor/scopes use the VM's cgroup hierarchy; namespaces alone do
 not isolate systemd/cgroups. Cleanup removes only its resources. Two workers keep
 UDP sockets open across rule/route/mark loss, firewall replacement and TUN loss.
 Postrouting observers check simulated TUN versus physical output, including
-IPv6 and direct UDP DNS. Ordinary probes establish that the physical path works.
-Dummy devices test route selection, not Xray, remote delivery, TCP or concurrent
-reload safety. The fixture has not been executed by the coding agent.
+IPv6, direct UDP DNS, rejected IPv4 multicast/broadcast and direct ordinary
+traffic. Dummy devices test route selection, not Xray, remote delivery, TCP or
+concurrent reload safety. The fixture has not been executed by the coding agent.
 
 ## Integration matrix
 

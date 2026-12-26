@@ -48,11 +48,14 @@ def gate(approved):
 
 WORKER = '''import socket,sys
 sockets = {4: socket.socket(socket.AF_INET, socket.SOCK_DGRAM), 6: socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)}
+sockets[4].setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
 print('READY', flush=True)
 for line in sys.stdin:
- family, port = map(int, line.split())
+ family, port, *target = line.split()
+ family, port = int(family), int(port)
+ address = target[0] if target else ('203.0.113.10' if family == 4 else '2001:db8::10')
  try:
-  sockets[family].sendto(b'netslice-integration', ('203.0.113.10' if family == 4 else '2001:db8::10', port))
+  sockets[family].sendto(b'netslice-integration', (address, port))
  except OSError:
   pass
  print('SENT', flush=True)
@@ -140,15 +143,18 @@ def main():
         control.routing_reconcile(c)
         control.firewall_apply(c)
         control.firewall_ready(c)  # Exercises actual dump canonicalization.
+        flags = json.loads(ip('-j', 'link', 'show', 'dev', 'xray_tun').stdout)[0]['flags']
+        assert 'UP' in flags and 'MULTICAST' not in flags, flags
         for _ in range(2):
             proc = worker()
             workers.append(proc)
             response(proc, 'READY')
 
-        def probe(label, family=4, expected='tun4', port=40555):
+        def probe(label, family=4, expected='tun4', port=40555, address=None):
             before = counters()
             for proc in workers:
-                proc.stdin.write(f'{family} {port}\n')
+                target = f' {address}' if address else ''
+                proc.stdin.write(f'{family} {port}{target}\n')
                 proc.stdin.flush()
                 response(proc, 'SENT')
             after = counters()
@@ -169,6 +175,10 @@ def main():
         assert counters()['physical6'] > before['physical6']
         probe('multiple protected IPv4 sockets')
         probe('direct UDP DNS stays on TUN', port=53)
+        probe('SSDP multicast blocked', expected=None, port=1900, address='239.255.255.250')
+        probe('mDNS multicast blocked', expected=None, port=5353, address='224.0.0.251')
+        probe('limited broadcast blocked', expected=None, address='255.255.255.255')
+        probe('IPv6 multicast blocked', family=6, expected=None, port=5353, address='ff02::fb')
         probe('IPv6 blocked despite IPv6 physical and TUN addresses', family=6, expected=None)
         ip('-4', 'route', 'del', 'default', 'dev', 'xray_tun', 'table', '101', 'proto', '186', 'metric', '10')
         probe('missing TUN policy route, existing sockets', expected=None)
@@ -188,6 +198,8 @@ def main():
         probe('TUN disappearance, existing sockets', expected=None)
         ip('link', 'add', 'xray_tun', 'type', 'dummy')
         control.routing_reconcile(c)
+        flags = json.loads(ip('-j', 'link', 'show', 'dev', 'xray_tun').stdout)[0]['flags']
+        assert 'UP' in flags and 'MULTICAST' not in flags, flags
         probe('TUN recreation restores route')
         ip('-6', 'route', 'del', 'default', 'dev', 'phys')
         probe('IPv6 unavailable', family=6, expected=None)

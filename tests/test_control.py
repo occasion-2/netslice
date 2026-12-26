@@ -40,6 +40,7 @@ class ControlTests(unittest.TestCase):
         self.rules, self.routes = [], []
         self.addresses = [{'addr_info': [{'local': '192.0.2.1', 'prefixlen': 32}]}]
         self.link = True
+        self.link_flags = ['UP']
         self.firewall = control.render(self.c)
         self.exists = True
         self.fail = None
@@ -74,7 +75,7 @@ class ControlTests(unittest.TestCase):
                 output = json.dumps(self.routes)
             elif clean[:2] == ['link', 'show']:
                 code = 0 if self.link else 1
-                output = json.dumps([{'flags': ['UP']}]) if self.link else ''
+                output = json.dumps([{'flags': self.link_flags}]) if self.link else ''
             elif clean[:2] == ['address', 'show']:
                 output = json.dumps(self.addresses)
             elif clean[:2] == ['rule', 'add']:
@@ -95,7 +96,11 @@ class ControlTests(unittest.TestCase):
                 value = clean[2].split('/')
                 self.addresses[0]['addr_info'].append({'local': value[0], 'prefixlen': int(value[1])})
             elif clean[:2] == ['link', 'set']:
-                pass
+                if 'up' in clean and 'UP' not in self.link_flags:
+                    self.link_flags.append('UP')
+                if 'multicast' in clean:
+                    self.assertEqual(clean[-2:], ['multicast', 'off'])
+                    self.link_flags = [flag for flag in self.link_flags if flag != 'MULTICAST']
             else:
                 raise AssertionError(('unexpected ip command', args))
         else:
@@ -169,6 +174,17 @@ class ControlTests(unittest.TestCase):
         self.firewall = good.replace('chain guard_out', 'flags dormant\nchain guard_out')
         with self.assertRaises(control.Error):
             control.firewall_ready(self.c)
+        self.assertFalse(self.mutations())
+
+    def test_multicast_and_broadcast_drop_before_tun_marking(self):
+        rules = [line.strip() for line in self.firewall.splitlines()]
+        marking = next(i for i, rule in enumerate(rules) if 'meta mark set' in rule)
+        for destination in ('224.0.0.0/4', '255.255.255.255'):
+            with self.subTest(destination=destination):
+                index = next(i for i, rule in enumerate(rules) if f'ip daddr {destination}' in rule)
+                self.assertLess(index, marking)
+                self.assertTrue(rules[index].startswith('socket cgroupv2 level 2'))
+                self.assertTrue(rules[index].endswith('counter drop'))
         self.assertFalse(self.mutations())
 
     def test_nft_dump_canonicalization(self):
@@ -246,6 +262,18 @@ class ControlTests(unittest.TestCase):
         self.assertEqual(len(self.mutations()), 4)
         self.assertNotIn('flush', [v for _, args, _ in self.calls for v in args])
         self.assertIn({'local': '192.0.2.1', 'prefixlen': 32}, self.addresses[0]['addr_info'])
+
+    def test_tun_multicast_is_disabled_and_repaired(self):
+        self.link_flags = ['MULTICAST']
+        control.routing_reconcile(self.c)
+        self.assertEqual(self.link_flags, ['UP'])
+        self.calls.clear()
+        control.routing_reconcile(self.c)
+        self.assertFalse(self.mutations())
+        self.link_flags = ['UP', 'MULTICAST']
+        control.routing_reconcile(self.c)
+        self.assertEqual(self.mutations(), [
+            ('ip', ['link', 'set', 'dev', 'xray_tun', 'multicast', 'off'])])
 
     def test_human_supplied_numeric_routes_are_owned_without_recreation(self):
         self.rules = [{'priority': 10555, 'src': 'all', 'fwmark': '0x15b3',

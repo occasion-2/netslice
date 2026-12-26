@@ -3,6 +3,8 @@ table inet netslice_guard {
 	chain mark_out {
 		type route hook output priority -150; policy accept;
 		oifname "lo" accept
+		socket cgroupv2 level 2 "system.slice/system-netslice.slice" ip daddr 224.0.0.0/4 counter drop
+		socket cgroupv2 level 2 "system.slice/system-netslice.slice" ip daddr 255.255.255.255 counter drop
 		meta nfproto 2 socket cgroupv2 level 2 "system.slice/system-netslice.slice" meta mark set 0x000015b3 counter
 	}
 

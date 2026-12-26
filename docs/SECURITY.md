@@ -9,13 +9,16 @@ recursive routing. Netslice owns the independent guard table and specifically
 tagged IPv4 routing entries. Firewall installation is independent of Xray/TUN
 availability.
 
-Normal IPv4 packets are marked at route/output priority -150. At output priority
-0, a separate socket/cgroup match sets packet priority `0x4e530001`. Postrouting
-drops that tagged traffic if actual egress is neither loopback nor the configured
-TUN. A routing-mark guard adds protection for packets retaining that mark.
-Missing policy rules/routes, device loss, or missing marking rules are intended
-to retain the priority guard. Removing both classification and enforcement is
-outside this guarantee. The disposable-VM fixture must verify actual behavior.
+Normal unicast IPv4 packets are marked at route/output priority -150. Protected
+IPv4 multicast (`224.0.0.0/4`) and limited broadcast (`255.255.255.255`) are
+dropped first rather than delivered through either the TUN or the physical
+interface. At output priority 0, a separate socket/cgroup match sets packet
+priority `0x4e530001`. Postrouting drops that tagged traffic if actual egress is
+neither loopback nor the configured TUN. A routing-mark guard adds protection for
+packets retaining that mark. Missing policy rules/routes, device loss, or missing
+marking rules are intended to retain the priority guard. Removing both
+classification and enforcement is outside this guarantee. The disposable-VM
+fixture must verify actual behavior.
 
 External IPv6 from matching sockets is dropped at output, even if the TUN or
 physical network later gains IPv6 connectivity. Loopback IPv6 remains allowed.
@@ -81,7 +84,7 @@ require a reviewed helper fingerprint update and regression tests.
 | --- | --- |
 | Boot | Firewall starts anchor, installs current-ID rules; routing is ordered after it and wants Xray. New launches require actual protection. |
 | Xray absent/crashes/stops | Routing supervisor remains running, reports missing device, retains terminal unreachable route and guard. No BindsTo/PartOf dependency on Xray. |
-| Xray/TUN recovers | Supervisor polls every configured 1–30 seconds, adds only missing address/rules/routes and brings the TUN up. |
+| Xray/TUN recovers | Supervisor polls every configured 1–30 seconds, adds only missing address/rules/routes, disables TUN multicast, and brings the TUN up. |
 | Missing rule or route | Guard remains; supervisor attempts exact repair. Conflicting/foreign state is refused. |
 | Routing supervisor crashes | systemd restarts it after two seconds. ExecStopPost removes only owned routing entries; firewall persists. |
 | Routing stops | Exact owned routes/rule removed; addresses and firewall remain. Existing clients lose routing while remaining guarded. |

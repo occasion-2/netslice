@@ -24,7 +24,7 @@ TABLE = 'netslice_guard'
 PROTO = 186
 # Fingerprint of canonical template tokens, excluding comments/formatting.
 # Prevent a damaged or weakened installed template from redefining readiness.
-TEMPLATE_SHA256 = '7eb5c96158050f8073a69c2b0018078e516cd273f42942907bff048b2231896e'
+TEMPLATE_SHA256 = '7ea121697e349c738634fc1f0a04324f2093b6f7fa0cd2399a686ae31085d398'
 DEFAULTS = {
     'NETSLICE_TUN_DEV': 'xray_tun', 'NETSLICE_SLICE': 'system-netslice.slice',
     'NETSLICE_FWMARK': '5555', 'NETSLICE_TABLE': '101',
@@ -266,8 +266,11 @@ def routing_reconcile(c):
         raise Error('configured TUN address has a conflicting prefix; refusing replacement')
     if expected not in present:
         run('ip', '-4', 'address', 'add', f'{expected[0]}/{expected[1]}', 'dev', c['NETSLICE_TUN_DEV'])
-    if 'UP' not in json.loads(link.stdout)[0].get('flags', []):
+    flags = json.loads(link.stdout)[0].get('flags', [])
+    if 'UP' not in flags:
         run('ip', 'link', 'set', 'dev', c['NETSLICE_TUN_DEV'], 'up')
+    if 'MULTICAST' in flags:
+        run('ip', 'link', 'set', 'dev', c['NETSLICE_TUN_DEV'], 'multicast', 'off')
     if not any('dev' in r for r in routes):
         run('ip', '-4', 'route', 'add', 'default', 'dev', c['NETSLICE_TUN_DEV'], 'table', c['NETSLICE_TABLE'], 'proto', PROTO, 'metric', 10)
     return 'configured: IPv4 TUN route present; remote proxy reachability untested'
